@@ -89,8 +89,11 @@ module WebSocket
       end
 
       def parse(chunk)
+        return unless @reader
+
         @reader.put(chunk)
         buffer = true
+
         while buffer
           case @stage
             when 0 then
@@ -258,7 +261,7 @@ module WebSocket
       end
 
       def shutdown(code, reason, error = false)
-        @frame = @message = nil
+        @reader = @frame = @message = nil
         @stage = 5
         @extensions.close
 
