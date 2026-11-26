@@ -1,3 +1,7 @@
+### 0.9.1 / 2026-11-26
+
+- Stop buffering incoming data after a socket has failed or been closed
+
 ### 0.9.0 / 2026-11-16
 
 - Add `allow_drafts` option to explicitly enable support for `draft75` and
