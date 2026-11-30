@@ -68,6 +68,13 @@ describe WebSocket::Driver::Draft76 do
         driver.start
       end
 
+      it "parses messages written before calling start" do
+        driver.parse [0x00, 0x48, 0x69, 0xff].pack("C*")
+        expect(@messages).to eq []
+        driver.start
+        expect(@messages).to eq ["Hi"]
+      end
+
       it "returns true" do
         expect(driver.start).to eq true
       end

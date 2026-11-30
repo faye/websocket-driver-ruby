@@ -60,7 +60,7 @@ module WebSocket
         super
 
         @extensions      = ::WebSocket::Extensions.new(:max_length => @max_length)
-        @stage           = 0
+        @stage           = -1
         @masking         = options[:masking]
         @protocols       = options[:protocols] || []
         @protocols       = @protocols.strip.split(/ *, */) if String === @protocols
@@ -81,6 +81,14 @@ module WebSocket
 
       def version
         "hybi-#{ VERSION }"
+      end
+
+      def start
+        return false unless super
+        @stage = 0
+        open
+        parse('')
+        true
       end
 
       def add_extension(extension)

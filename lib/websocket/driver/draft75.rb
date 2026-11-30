@@ -5,7 +5,11 @@ module WebSocket
       def initialize(socket, options = {})
         super
 
-        @stage   = 0
+        input  = (socket.env['rack.input'] || StringIO.new('')).read
+        input  = input.dup if input.frozen?
+        @stage = -1
+        @body  = input.force_encoding(Encoding::BINARY)
+
         @closing = false
 
         @headers['Upgrade']            = 'WebSocket'
@@ -16,6 +20,12 @@ module WebSocket
 
       def version
         'hixie-75'
+      end
+
+      def start
+        return false unless super
+        handle_buffered_body
+        true
       end
 
       def close(reason = nil, code = nil)
@@ -34,7 +44,7 @@ module WebSocket
           case @stage
             when -1 then
               @body << octet
-              send_handshake_body
+              handle_buffered_body
 
             when 0 then
               parse_leading_byte(octet)
@@ -87,6 +97,13 @@ module WebSocket
         start   = 'HTTP/1.1 101 Web Socket Protocol Handshake'
         headers = [start, @headers.to_s, '']
         headers.join("\r\n")
+      end
+
+      def handle_buffered_body
+        return unless @started
+        @stage = 0
+        open
+        parse(@body)
       end
 
       def parse_leading_byte(octet)

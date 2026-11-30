@@ -6,10 +6,6 @@ module WebSocket
 
       def initialize(socket, options = {})
         super
-        input  = (@socket.env['rack.input'] || StringIO.new('')).read
-        input  = input.dup if input.frozen?
-        @stage = -1
-        @body  = input.force_encoding(Encoding::BINARY)
 
         @headers.clear
         @headers['Upgrade'] = 'WebSocket'
@@ -20,12 +16,6 @@ module WebSocket
 
       def version
         'hixie-76'
-      end
-
-      def start
-        return false unless super
-        send_handshake_body
-        true
       end
 
       def close(reason = nil, code = nil)
@@ -54,13 +44,14 @@ module WebSocket
       end
 
       def handshake_signature
+        return nil unless @key_values
         return nil unless @body.bytesize >= BODY_SIZE
 
         head = @body[0...BODY_SIZE]
         Digest::MD5.digest((@key_values + [head]).pack('N2A*'))
       end
 
-      def send_handshake_body
+      def handle_buffered_body
         return unless signature = handshake_signature
         @socket.write(signature)
         @stage = 0

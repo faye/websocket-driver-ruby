@@ -115,8 +115,8 @@ module WebSocket
         return fail_handshake(error)
       end
 
+      @started = true
       @socket.write(response)
-      open unless @stage == -1
       true
     end
 

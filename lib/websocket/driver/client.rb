@@ -14,6 +14,7 @@ module WebSocket
         super
 
         @ready_state = -1
+        @stage       = 0
         @key         = Client.generate_key
         @accept      = Hybi.generate_accept(@key)
         @http        = HTTP::Response.new
