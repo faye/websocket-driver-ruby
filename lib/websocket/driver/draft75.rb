@@ -78,7 +78,10 @@ module WebSocket
                 emit(:message, MessageEvent.new(Driver.encode(@buffer, Encoding::UTF_8)))
               else
                 @buffer << octet
-                return close if @buffer.size > @max_length
+                if @buffer.size > @max_length
+                  @stage = 4
+                  close
+                end
               end
           end
         end

@@ -34,6 +34,8 @@ module WebSocket
           @offset += 1
           yield octet
         end
+
+        prune
       end
 
     private
