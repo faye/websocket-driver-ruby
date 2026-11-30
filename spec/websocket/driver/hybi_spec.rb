@@ -522,6 +522,21 @@ describe WebSocket::Driver::Hybi do
         driver.close
         expect(driver.state).to eq :closing
       end
+
+      it "ignores valid messages received after closing" do
+        driver.close
+        driver.parse [0x81, 0x02, 0x48, 0x69].pack("C*")
+        expect(@messages).to eq []
+        expect(driver.state).to eq :closing
+      end
+
+      it "rejects bad messages received after closing" do
+        driver.close
+        driver.parse [0x82, 0xff, 0x00, 0x1f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0].pack("C*")
+        expect(@error.message).to eq "WebSocket frame length too large"
+        expect(@close).to eq [1009, "WebSocket frame length too large"]
+        expect(driver.state).to eq :closed
+      end
     end
   end
 

@@ -273,7 +273,7 @@ module WebSocket
         @stage = 5
         @extensions.close
 
-        frame(reason, :close, code) if @ready_state < 2
+        frame(reason, :close, code) if @ready_state == 1 or @ready_state == 2
         @ready_state = 3
 
         emit(:error, ProtocolError.new(reason)) if error
@@ -281,7 +281,7 @@ module WebSocket
       end
 
       def fail(type, message)
-        return if @ready_state > 1
+        return if @ready_state > 2
         code = (Symbol === type) ? ERRORS[type] : type
         shutdown(code, message, true)
       end
@@ -407,6 +407,8 @@ module WebSocket
       end
 
       def emit_message
+        return if @ready_state > 1
+
         message  = @extensions.process_incoming_message(@message)
         @message = nil
 
