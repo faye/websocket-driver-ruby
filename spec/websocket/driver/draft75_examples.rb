@@ -7,58 +7,55 @@ shared_examples_for "draft-75 protocol" do
     describe :parse do
       it "parses text frames" do
         driver.parse [0x00, 0x48, 0x65, 0x6c, 0x6c, 0x6f, 0xff].pack("C*")
-        expect(@message).to eq "Hello"
+        expect(@messages).to eq ["Hello"]
       end
 
       it "parses multiple frames from the same packet" do
-        driver.parse [0x00, 0x48, 0x65, 0x6c, 0x6c, 0x6f, 0xff, 0x00, 0x48, 0x65, 0x6c, 0x6c, 0x6f, 0xff].pack("C*")
-        expect(@message).to eq "HelloHello"
+        driver.parse [0x00, 0x48, 0x65, 0x6c, 0x6c, 0x6f, 0xff, 0x00, 0x48, 0x69, 0xff].pack("C*")
+        expect(@messages).to eq ["Hello", "Hi"]
       end
 
       it "parses text frames beginning 0x00-0x7F" do
         driver.parse [0x66, 0x48, 0x65, 0x6c, 0x6c, 0x6f, 0xff].pack("C*")
-        expect(@message).to eq "Hello"
+        expect(@messages).to eq ["Hello"]
       end
 
       it "ignores frames with a length header" do
         driver.parse [0x80, 0x02, 0x48, 0x65, 0x00, 0x48, 0x65, 0x6c, 0x6c, 0x6f, 0xff].pack("C*")
-        expect(@message).to eq "Hello"
+        expect(@messages).to eq ["Hello"]
       end
 
       it "handles length-prefixed frames containing 0xFF" do
         driver.parse [0x80, 0x03, 0x48, 0xff, 0x6c].pack("C*")
-        expect(@message).to eq ""
+        expect(@messages).to eq []
       end
 
       it "handles length-prefixed frames containing 0xFF following another message" do
         driver.parse [0x00, 0x41, 0x42, 0xff].pack("C*")
         driver.parse [0x81, 0x02, 0xff, 0x00].pack("C*")
-        expect(@message).to eq "AB"
+        expect(@messages).to eq ["AB"]
       end
 
       it "parses multibyte text frames" do
         driver.parse [0x00, 0x41, 0x70, 0x70, 0x6c, 0x65, 0x20, 0x3d, 0x20, 0xef, 0xa3, 0xbf, 0xff].pack("C*")
-        expect(@message).to eq encode("Apple = ")
+        expect(@messages).to eq [encode("Apple = ")]
       end
 
       it "parses frames received in several packets" do
         driver.parse [0x00, 0x41, 0x70, 0x70, 0x6c, 0x65].pack("C*")
         driver.parse [0x20, 0x3d, 0x20, 0xef, 0xa3, 0xbf, 0xff].pack("C*")
-        expect(@message).to eq encode("Apple = ")
+        expect(@messages).to eq [encode("Apple = ")]
       end
 
       it "parses fragmented frames" do
         driver.parse [0x00, 0x48, 0x65, 0x6c].pack("C*")
         driver.parse [0x6c, 0x6f, 0xff].pack("C*")
-        expect(@message).to eq "Hello"
+        expect(@messages).to eq ["Hello"]
       end
 
       describe "when a message listener raises an error" do
         before do
-          @messages = []
-
           driver.on :message do |msg|
-            @messages << msg.data
             raise "an error"
           end
         end
@@ -71,7 +68,7 @@ shared_examples_for "draft-75 protocol" do
         it "parses text frames without dropping input" do
           driver.parse [0x00, 0x48, 0x65, 0x6c, 0x6c, 0x6f, 0xff, 0x00, 0x57].pack("C*") rescue nil
           driver.parse [0x6f, 0x72, 0x6c, 0x64, 0xff].pack("C*") rescue nil
-          expect(@messages).to eq(["Hello", "World"])
+          expect(@messages).to eq ["Hello", "World"]
         end
       end
     end

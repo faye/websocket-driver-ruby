@@ -39,7 +39,7 @@ describe WebSocket::Driver::Draft76 do
   let :driver do
     driver = WebSocket::Driver::Draft76.new(socket)
     driver.on(:open)    { |e| @open = true }
-    driver.on(:message) { |e| @message += e.data }
+    driver.on(:message) { |e| @messages << e.data }
     driver.on(:error)   { |e| @error = e }
     driver.on(:close)   { |e| @close = true }
     driver
@@ -47,7 +47,7 @@ describe WebSocket::Driver::Draft76 do
 
   before do
     @open = @close = false
-    @message = ""
+    @messages = []
   end
 
   describe "in the :connecting state" do

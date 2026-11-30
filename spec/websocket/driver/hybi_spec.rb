@@ -31,25 +31,15 @@ describe WebSocket::Driver::Hybi do
   let :driver do
     driver = WebSocket::Driver::Hybi.new(socket, options)
     driver.on :open, -> e { @open = true }
-    driver.on(:message) { |e| extend_message(e.data) }
+    driver.on(:message) { |e| @messages << e.data }
     driver.on(:error)   { |e| @error = e }
     driver.on(:close)   { |e| @close = [e.code, e.reason] }
     driver
   end
 
-  def extend_message(data)
-    if Array === data
-      @message = @message.bytes.to_a unless Array === @message
-    else
-      @message = @message.to_s
-      @message.force_encoding(data.encoding)
-    end
-    @message += data
-  end
-
   before do
     @open = @error = @close = false
-    @message = ""
+    @messages = []
   end
 
   describe "in the :connecting state" do
@@ -274,46 +264,46 @@ describe WebSocket::Driver::Hybi do
 
       it "parses unmasked text frames" do
         driver.parse [0x81, 0x05, 0x48, 0x65, 0x6c, 0x6c, 0x6f].pack("C*")
-        expect(@message).to eq "Hello"
-        expect(@message.encoding).to eq Encoding::UTF_8
+        expect(@messages[0]).to eq "Hello"
+        expect(@messages[0].encoding).to eq Encoding::UTF_8
       end
 
       it "parses unmasked binary frames" do
         driver.parse [0x82, 0x05, 0x48, 0x65, 0x6c, 0x6c, 0x6f].pack("C*")
-        expect(@message).to eq "Hello"
-        expect(@message.encoding).to eq Encoding::BINARY
+        expect(@messages[0]).to eq "Hello"
+        expect(@messages[0].encoding).to eq Encoding::BINARY
       end
 
       it "parses multiple frames from the same packet" do
-        driver.parse [0x81, 0x05, 0x48, 0x65, 0x6c, 0x6c, 0x6f, 0x81, 0x05, 0x48, 0x65, 0x6c, 0x6c, 0x6f].pack("C*")
-        expect(@message).to eq "HelloHello"
+        driver.parse [0x81, 0x05, 0x48, 0x65, 0x6c, 0x6c, 0x6f, 0x81, 0x02, 0x48, 0x69].pack("C*")
+        expect(@messages).to eq ["Hello", "Hi"]
       end
 
       it "parses empty text frames" do
         driver.parse [0x81, 0x00].pack("C*")
-        expect(@message).to eq ""
+        expect(@messages).to eq [""]
       end
 
       it "parses fragmented text frames" do
         driver.parse [0x01, 0x03, 0x48, 0x65, 0x6c].pack("C*")
         driver.parse [0x80, 0x02, 0x6c, 0x6f].pack("C*")
-        expect(@message).to eq "Hello"
+        expect(@messages).to eq ["Hello"]
       end
 
       it "parses masked text frames" do
         driver.parse ([0x81, 0x85] + mask + mask_message(0x48, 0x65, 0x6c, 0x6c, 0x6f)).pack("C*")
-        expect(@message).to eq "Hello"
+        expect(@messages).to eq ["Hello"]
       end
 
       it "parses masked empty text frames" do
         driver.parse ([0x81, 0x80] + mask + mask_message()).pack("C*")
-        expect(@message).to eq ""
+        expect(@messages).to eq [""]
       end
 
       it "parses masked fragmented text frames" do
         driver.parse ([0x01, 0x81] + mask + mask_message(0x48)).pack("C*")
         driver.parse ([0x80, 0x84] + mask + mask_message(0x65, 0x6c, 0x6c, 0x6f)).pack("C*")
-        expect(@message).to eq "Hello"
+        expect(@messages).to eq ["Hello"]
       end
 
       it "closes the socket if the frame has an unrecognized opcode" do
@@ -333,35 +323,35 @@ describe WebSocket::Driver::Hybi do
 
       it "parses unmasked multibyte text frames" do
         driver.parse [0x81, 0x0b, 0x41, 0x70, 0x70, 0x6c, 0x65, 0x20, 0x3d, 0x20, 0xef, 0xa3, 0xbf].pack("C*")
-        expect(@message).to eq encode("Apple = ")
+        expect(@messages).to eq [encode("Apple = ")]
       end
 
       it "parses frames received in several packets" do
         driver.parse [0x81, 0x0b, 0x41, 0x70, 0x70, 0x6c].pack("C*")
         driver.parse [0x65, 0x20, 0x3d, 0x20, 0xef, 0xa3, 0xbf].pack("C*")
-        expect(@message).to eq encode("Apple = ")
+        expect(@messages).to eq [encode("Apple = ")]
       end
 
       it "parses fragmented multibyte text frames" do
         driver.parse [0x01, 0x0a, 0x41, 0x70, 0x70, 0x6c, 0x65, 0x20, 0x3d, 0x20, 0xef, 0xa3].pack("C*")
         driver.parse [0x80, 0x01, 0xbf].pack("C*")
-        expect(@message).to eq encode("Apple = ")
+        expect(@messages).to eq [encode("Apple = ")]
       end
 
       it "parses masked multibyte text frames" do
         driver.parse ([0x81, 0x8b] + mask + mask_message(0x41, 0x70, 0x70, 0x6c, 0x65, 0x20, 0x3d, 0x20, 0xef, 0xa3, 0xbf)).pack("C*")
-        expect(@message).to eq encode("Apple = ")
+        expect(@messages).to eq [encode("Apple = ")]
       end
 
       it "parses masked fragmented multibyte text frames" do
         driver.parse ([0x01, 0x8a] + mask + mask_message(0x41, 0x70, 0x70, 0x6c, 0x65, 0x20, 0x3d, 0x20, 0xef, 0xa3)).pack("C*")
         driver.parse ([0x80, 0x81] + mask + mask_message(0xbf)).pack("C*")
-        expect(@message).to eq encode("Apple = ")
+        expect(@messages).to eq [encode("Apple = ")]
       end
 
       it "parses unmasked medium-length text frames" do
         driver.parse ([0x81, 0x7e, 0x00, 0xc8] + [0x48, 0x65, 0x6c, 0x6c, 0x6f] * 40).pack("C*")
-        expect(@message).to eq "Hello" * 40
+        expect(@messages).to eq ["Hello" * 40]
       end
 
       it "returns an error for too-large frames" do
@@ -373,7 +363,7 @@ describe WebSocket::Driver::Hybi do
 
       it "parses masked medium-length text frames" do
         driver.parse ([0x81, 0xfe, 0x00, 0xc8] + mask + mask_message(*([0x48, 0x65, 0x6c, 0x6c, 0x6f] * 40))).pack("C*")
-        expect(@message).to eq "Hello" * 40
+        expect(@messages).to eq ["Hello" * 40]
       end
 
       it "replies to pings with a pong" do
@@ -394,10 +384,7 @@ describe WebSocket::Driver::Hybi do
 
       describe "when a message listener raises an error" do
         before do
-          @messages = []
-
           driver.on :message do |msg|
-            @messages << msg.data
             raise "an error"
           end
         end
@@ -410,7 +397,7 @@ describe WebSocket::Driver::Hybi do
         it "parses unmasked text frames without dropping input" do
           driver.parse [0x81, 0x05, 0x48, 0x65, 0x6c, 0x6c, 0x6f, 0x81, 0x05].pack("C*") rescue nil
           driver.parse [0x57, 0x6f, 0x72, 0x6c, 0x64].pack("C*") rescue nil
-          expect(@messages).to eq(["Hello", "World"])
+          expect(@messages).to eq ["Hello", "World"]
         end
       end
     end
@@ -539,7 +526,7 @@ describe WebSocket::Driver::Hybi do
 
     it "does not emit a message" do
       driver.parse [0x81, 0x05, 0x48, 0x65, 0x6c, 0x6c, 0x6f].pack("C*")
-      expect(@message).to eq ""
+      expect(@messages).to eq []
     end
 
     it "returns an error" do
