@@ -54,6 +54,7 @@ module WebSocket
           @delegate.on(event) { |e| emit(event, e) }
         end
 
+        @delegate.parse(env['rack.input'].read)
         emit(:connect, ConnectEvent.new)
       end
 
