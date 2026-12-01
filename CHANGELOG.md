@@ -1,3 +1,12 @@
+### 0.9.2 / 2026-12-01
+
+- Correctly handle data written to the driver before `start` is called, for all
+  protocol versions
+- Handle messages received after calling `close` without buffering data beyond
+  the `max_length` limit
+- Correctly enforce the `max_length` limit when buffering draft-75/76 input
+- Cap the amount of data buffered by the stream reader to `max_length`
+
 ### 0.9.1 / 2026-11-26
 
 - Stop buffering incoming data after a socket has failed or been closed
