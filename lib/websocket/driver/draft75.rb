@@ -45,6 +45,7 @@ module WebSocket
             when -1 then
               @body << octet
               handle_buffered_body
+              return close if @body.size > @max_length
 
             when 0 then
               parse_leading_byte(octet)

@@ -10,6 +10,10 @@ module WebSocket
         @offset = 0
       end
 
+      def size
+        @buffer.bytesize
+      end
+
       def put(chunk)
         return unless chunk and chunk.bytesize > 0
         @buffer << chunk.force_encoding(Encoding::BINARY)

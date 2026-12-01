@@ -97,9 +97,13 @@ module WebSocket
       end
 
       def parse(chunk)
-        return unless @reader
+        return unless @ready_state <= 2 and @reader
 
         @reader.put(chunk)
+        if @reader.size > @max_length
+          return fail(:too_large, 'WebSocket frame length too large')
+        end
+
         buffer = true
 
         while buffer
